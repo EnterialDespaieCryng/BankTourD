@@ -1,179 +1,165 @@
 
-(() => {
-  const cfg = window.BANKTOUR_CONFIG || {};
+const { createClient } = supabase;
 
-  const configured = Boolean(
-    cfg.SUPABASE_URL &&
-    cfg.SUPABASE_ANON_KEY &&
-    window.supabase
+const config = window.BANKTOUR_CONFIG;
+
+const client = createClient(
+  config.SUPABASE_URL,
+  config.SUPABASE_ANON_KEY
+);
+
+const authSection = document.getElementById('authSection');
+const requestSection = document.getElementById('requestSection');
+const message = document.getElementById('message');
+
+const dateInput = document.getElementById('preferredDate');
+const timeInput = document.getElementById('preferredTime');
+
+function showMessage(text, success = false) {
+  message.textContent = text;
+  message.style.color = success ? 'green' : 'red';
+}
+
+function updateMinimumDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+
+  dateInput.min = `${year}-${month}-${day}`;
+}
+
+updateMinimumDate();
+
+async function checkUser() {
+  const { data } = await client.auth.getSession();
+  const user = data.session?.user;
+
+  authSection.style.display = user ? 'none' : 'block';
+  requestSection.style.display = user ? 'block' : 'none';
+}
+
+client.auth.onAuthStateChange(() => {
+  checkUser();
+});
+
+checkUser();
+
+document.getElementById('signUpForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+
+  const { error } = await client.auth.signUp({
+    email,
+    password
+  });
+
+  if (error) {
+    return showMessage(error.message);
+  }
+
+  showMessage('Регистрация успешна! Проверьте почту для подтверждения.', true);
+});
+
+document.getElementById('signInForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+
+  const { error } = await client.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    return showMessage(error.message);
+  }
+
+  await checkUser();
+  showMessage('Вы успешно вошли!', true);
+});
+
+document.getElementById('signOutButton')?.addEventListener('click', async () => {
+  await client.auth.signOut();
+  await checkUser();
+});
+
+document.getElementById('requestForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const { data: sessionData } = await client.auth.getSession();
+  const user = sessionData.session?.user;
+
+  if (!user) {
+    return showMessage('Сначала войдите в аккаунт.');
+  }
+
+  const selectedDate = dateInput.value;
+  const selectedTime = timeInput.value;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+    return showMessage('Некорректная дата. Выберите дату заново.');
+  }
+
+  const parsedDate = new Date(`${selectedDate}T00:00:00`);
+
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== selectedDate
+  ) {
+    return showMessage('Выбрана некорректная дата.');
+  }
+
+  if (selectedDate < dateInput.min) {
+    return showMessage('Нельзя выбрать дату в прошлом.');
+  }
+
+  if (!selectedTime) {
+    return showMessage('Выберите время экскурсии.');
+  }
+
+  const payload = {
+    user_id: user.id,
+    full_name: document.getElementById('fullName').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    organization: document.getElementById('organization').value.trim(),
+    contact_email: document.getElementById('contactEmail').value.trim(),
+    group_size: Number(document.getElementById('groupSize').value),
+    preferred_date: selectedDate,
+    preferred_time: selectedTime,
+    status: 'saved'
+  };
+
+  const { data, error } = await client
+    .from('group_requests')
+    .insert(payload)
+    .select('id, preferred_date, preferred_time')
+    .single();
+
+  if (error) {
+    return showMessage('Ошибка сохранения: ' + error.message);
+  }
+
+  if (!data.preferred_date || !data.preferred_time) {
+    return showMessage(
+      'Дата или время не сохранились. ' +
+      'Дата: ' + (data.preferred_date || 'пусто') +
+      ', время: ' + (data.preferred_time || 'пусто') +
+      '. Номер заявки: ' + data.id
+    );
+  }
+
+  showMessage(
+    'Проверка сохранения успешна! ' +
+    'Дата: ' + data.preferred_date +
+    ', время: ' + data.preferred_time +
+    '. Номер заявки: ' + data.id,
+    true
   );
 
-  const notice = document.getElementById('configNotice');
-  const authArea = document.getElementById('authArea');
-  const requestArea = document.getElementById('requestArea');
-  const authForm = document.getElementById('authForm');
-  const requestForm = document.getElementById('requestForm');
-  const result = document.getElementById('result');
-
-  const dateInput = document.getElementById('preferredDate');
-  const timeInput = document.getElementById('preferredTime');
-
-  let mode = 'signup';
-  let client = null;
-
-  // Минимальная дата — сегодня
-  if (dateInput) {
-    const today = new Date();
-    const localDate = new Date(
-      today.getTime() - today.getTimezoneOffset() * 60000
-    ).toISOString().split('T')[0];
-
-    dateInput.min = localDate;
-  }
-
-  if (configured) {
-    client = window.supabase.createClient(
-      cfg.SUPABASE_URL,
-      cfg.SUPABASE_ANON_KEY
-    );
-
-    notice.hidden = true;
-
-    client.auth.getSession().then(({ data }) => {
-      showSession(data.session);
-    });
-
-    client.auth.onAuthStateChange((_event, session) => {
-      showSession(session);
-    });
-  }
-
-  function showMessage(message, good = false) {
-    result.textContent = message;
-    result.className = 'notice' + (good ? '' : ' notice-warn');
-    result.hidden = false;
-  }
-
-  function showSession(session) {
-    authArea.hidden = !configured || Boolean(session);
-    requestArea.hidden = !configured || !session;
-
-    if (session) {
-      document.getElementById('userEmail').textContent =
-        session.user.email || '';
-    }
-  }
-
-  // Переключение регистрации и входа
-  document.querySelectorAll('.tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      mode = tab.dataset.mode;
-
-      document.querySelectorAll('.tab').forEach(t => {
-        t.classList.toggle('active', t === tab);
-      });
-
-      document.getElementById('authSubmit').textContent =
-        mode === 'signup' ? 'Создать аккаунт' : 'Войти';
-
-      document.getElementById('authPassword').setAttribute(
-        'autocomplete',
-        mode === 'signup' ? 'new-password' : 'current-password'
-      );
-    });
-  });
-
-  // Переход к личному кабинету
-  document.getElementById('accountBtn').addEventListener('click', () => {
-    document.getElementById('request').scrollIntoView({
-      behavior: 'smooth'
-    });
-  });
-
-  // Выход из аккаунта
-  document.getElementById('logoutBtn').addEventListener('click', async () => {
-    if (client) {
-      await client.auth.signOut();
-    }
-  });
-
-  // Регистрация и вход
-  authForm.addEventListener('submit', async e => {
-    e.preventDefault();
-
-    if (!configured) {
-      return alert('Сначала подключите Supabase.');
-    }
-
-    const email = document.getElementById('authEmail').value.trim();
-    const password = document.getElementById('authPassword').value;
-
-    const { error, data } = mode === 'signup'
-      ? await client.auth.signUp({ email, password })
-      : await client.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      return alert(error.message);
-    }
-
-    if (mode === 'signup' && !data.session) {
-      alert('Проверьте почту и подтвердите регистрацию, затем войдите.');
-    }
-  });
-
-  // Сохранение групповой заявки
-  requestForm.addEventListener('submit', async e => {
-    e.preventDefault();
-
-    if (!configured) {
-      return alert('Сначала подключите Supabase.');
-    }
-
-    if (!dateInput.value || !timeInput.value) {
-      return showMessage('Выберите желаемую дату и время экскурсии.');
-    }
-
-    const { data: { user }, error: userError } =
-      await client.auth.getUser();
-
-    if (userError || !user) {
-      return showMessage('Сессия истекла. Войдите снова.');
-    }
-
-    const payload = {
-      user_id: user.id,
-      full_name: document.getElementById('fullName').value.trim(),
-      phone: document.getElementById('phone').value.trim(),
-      organization: document.getElementById('org').value.trim(),
-      contact_email: document.getElementById('contactEmail').value.trim(),
-      group_size: Number(document.getElementById('groupSize').value),
-      preferred_date: dateInput.value,
-      preferred_time: timeInput.value,
-      status: 'saved'
-    };
-
-    const { data, error } = await client
-      .from('group_requests')
-      .insert(payload)
-      .select('id, preferred_date, preferred_time')
-      .single();
-
-    if (error) {
-      return showMessage(
-        'Ошибка сохранения: ' + error.message
-      );
-    }
-
-    // ВРЕМЕННО: почта отключена для проверки базы данных
-    showMessage(
-      'Проверка сохранения завершена. ' +
-      'Дата: ' + (data.preferred_date || 'НЕ СОХРАНИЛАСЬ') +
-      ', время: ' + (data.preferred_time || 'НЕ СОХРАНИЛОСЬ') +
-      '. Номер заявки: ' + data.id,
-      Boolean(data.preferred_date && data.preferred_time)
-    );
-
-    // Не отправляем письмо на время проверки
-    return;
-  });
-})();
+  // Отправка письма временно отключена.
+  // Новые тестовые заявки не отправляются в музей.
+});

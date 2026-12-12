@@ -16,6 +16,15 @@ const requestsList = document.getElementById('requestsList');
 const dateInput = document.getElementById('preferredDate');
 const timeInput = document.getElementById('preferredTime');
 
+const statusNames = {
+  saved: 'Сохранена',
+  email_sent: 'Письмо отправлено',
+  awaiting_reply: 'Ожидает ответа музея',
+  confirmed: 'Подтверждена',
+  declined: 'Отклонена',
+  error: 'Ошибка отправки'
+};
+
 function showMessage(text, success = false) {
   message.textContent = text;
   message.style.color = success ? 'green' : 'red';
@@ -32,6 +41,56 @@ function updateMinimumDate() {
 
 updateMinimumDate();
 
+async function loadRequests() {
+  requestsList.textContent = 'Загрузка заявок...';
+
+  const { data, error } = await client
+    .from('group_requests')
+    .select('id, preferred_date, preferred_time, group_size, status, created_at')
+    .order('created_at', { ascending: false });
+
+  console.log('BankTour: ответ Supabase', { data, error });
+
+  if (error) {
+    requestsList.textContent =
+      'Не удалось загрузить заявки: ' + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    requestsList.textContent = 'У вас пока нет заявок.';
+    return;
+  }
+
+  requestsList.replaceChildren();
+
+  data.forEach((request) => {
+    const card = document.createElement('div');
+    card.style.border = '1px solid #ccc';
+    card.style.borderRadius = '10px';
+    card.style.padding = '15px';
+    card.style.marginTop = '12px';
+
+    const title = document.createElement('h3');
+    title.textContent = 'Заявка на экскурсию';
+
+    const details = document.createElement('p');
+    details.textContent =
+      'Дата экскурсии: ' + (request.preferred_date || 'Не указана') +
+      '\nВремя: ' + (request.preferred_time || 'Не указано') +
+      '\nУчастников: ' + request.group_size +
+      '\nСтатус: ' + (statusNames[request.status] || request.status);
+
+    details.style.whiteSpace = 'pre-line';
+
+    const number = document.createElement('small');
+    number.textContent = 'Номер: ' + request.id;
+
+    card.append(title, details, number);
+    requestsList.appendChild(card);
+  });
+}
+
 async function checkUser() {
   const { data } = await client.auth.getSession();
   const user = data.session?.user;
@@ -41,10 +100,8 @@ async function checkUser() {
   cabinetSection.style.display = user ? 'block' : 'none';
 
   if (user) {
-    console.log('BankTour: загрузка заявок запущена');
     await loadRequests();
   }
-}
 }
 
 client.auth.onAuthStateChange(() => {
@@ -63,7 +120,7 @@ document.getElementById('signUpForm')?.addEventListener('submit', async (event) 
     email,
     password
   });
-console.log('BankTour: ответ Supabase', { data, error });
+
   if (error) {
     return showMessage(error.message);
   }
@@ -112,11 +169,13 @@ document.getElementById('requestForm')?.addEventListener('submit', async (event)
     return showMessage('Некорректная дата. Выберите дату заново.');
   }
 
-  const parsedDate = new Date(`${selectedDate}T00:00:00`);
+  const [year, month, day] = selectedDate.split('-').map(Number);
+  const parsedDate = new Date(year, month - 1, day);
 
   if (
-    Number.isNaN(parsedDate.getTime()) ||
-    parsedDate.toISOString().slice(0, 10) !== selectedDate
+    parsedDate.getFullYear() !== year ||
+    parsedDate.getMonth() !== month - 1 ||
+    parsedDate.getDate() !== day
   ) {
     return showMessage('Выбрана некорректная дата.');
   }
@@ -161,74 +220,18 @@ document.getElementById('requestForm')?.addEventListener('submit', async (event)
   }
 
   showMessage(
-    'Проверка сохранения успешна! ' +
+    'Заявка сохранена! ' +
     'Дата: ' + data.preferred_date +
     ', время: ' + data.preferred_time +
     '. Номер заявки: ' + data.id,
     true
   );
-  
-const statusNames = {
-  saved: 'Сохранена',
-  email_sent: 'Письмо отправлено',
-  awaiting_reply: 'Ожидает ответа музея',
-  confirmed: 'Подтверждена',
-  declined: 'Отклонена',
-  error: 'Ошибка отправки'
-};
 
-async function loadRequests() {
-  requestsList.textContent = 'Загрузка заявок...';
+  // Обновляем личный кабинет после создания заявки.
+  await loadRequests();
 
-  const { data, error } = await client
-    .from('group_requests')
-    .select('id, preferred_date, preferred_time, group_size, status, created_at')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    requestsList.textContent =
-      'Не удалось загрузить заявки: ' + error.message;
-    return;
-  }
-
-  if (!data || data.length === 0) {
-    requestsList.textContent = 'У вас пока нет заявок.';
-    return;
-  }
-
-  requestsList.replaceChildren();
-
-  data.forEach((request) => {
-    const card = document.createElement('div');
-    card.style.border = '1px solid #ccc';
-    card.style.borderRadius = '10px';
-    card.style.padding = '15px';
-    card.style.marginTop = '12px';
-
-    const title = document.createElement('h3');
-    title.textContent = 'Заявка на экскурсию';
-
-    const details = document.createElement('p');
-    details.textContent =
-      'Дата экскурсии: ' + (request.preferred_date || 'Не указана') +
-      '\nВремя: ' + (request.preferred_time || 'Не указано') +
-      '\nУчастников: ' + request.group_size +
-      '\nСтатус: ' + (statusNames[request.status] || request.status);
-
-    details.style.whiteSpace = 'pre-line';
-
-    const number = document.createElement('small');
-    number.textContent = 'Номер: ' + request.id;
-
-    card.append(title, details, number);
-    requestsList.appendChild(card);
-  });
-}
+  // Отправка письма временно отключена.
+});
 
 document.getElementById('refreshRequests')
   ?.addEventListener('click', loadRequests);
-
-
-  // Отправка письма временно отключена.
-  // Новые тестовые заявки не отправляются в музей.
-});

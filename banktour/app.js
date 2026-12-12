@@ -63,7 +63,7 @@ document.getElementById('signUpForm')?.addEventListener('submit', async (event) 
     email,
     password
   });
-
+console.log('BankTour: ответ Supabase', { data, error });
   if (error) {
     return showMessage(error.message);
   }

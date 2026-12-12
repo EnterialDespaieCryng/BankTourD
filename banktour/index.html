@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ru">
 <head>
@@ -25,49 +26,135 @@
         <p class="fineprint">BankTour — независимый сервис, не являющийся сайтом или официальным представителем Банка России.</p>
       </div>
       <div class="hero-art" aria-label="Декоративная иллюстрация">
-        <div class="coin coin-back"></div><div class="coin coin-front"><span>₽</span></div>
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="coin coin-back"></div>
+        <div class="coin coin-front"><span>₽</span></div>
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
         <div class="art-caption">ИСТОРИЯ<br>ФИНАНСОВ</div>
       </div>
     </section>
 
     <section class="steps" id="how">
-      <div><span>01</span><h3>Создайте аккаунт</h3><p>Регистрация личного кабинета с подтверждением электронной почты.</p></div>
-      <div><span>02</span><h3>Заполните заявку</h3><p>Укажите контактные данные организации и примерный размер группы.</p></div>
-      <div><span>03</span><h3>Получите ответ</h3><p>Мы отправим запрос музею и покажем статус. Отправка не гарантирует бронирование.</p></div>
+      <div>
+        <span>01</span>
+        <h3>Создайте аккаунт</h3>
+        <p>Регистрация личного кабинета с подтверждением электронной почты.</p>
+      </div>
+      <div>
+        <span>02</span>
+        <h3>Заполните заявку</h3>
+        <p>Укажите контактные данные организации, размер группы, желаемые дату и время.</p>
+      </div>
+      <div>
+        <span>03</span>
+        <h3>Получите ответ</h3>
+        <p>Мы отправим запрос музею и покажем статус. Отправка не гарантирует бронирование.</p>
+      </div>
     </section>
 
     <section class="request-section" id="request">
-      <div class="section-heading"><div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</div><h2 id="formTitle">Ваша групповая заявка</h2><p id="formIntro">Войдите или зарегистрируйтесь, чтобы сохранить заявку в своём аккаунте.</p></div>
+      <div class="section-heading">
+        <div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</div>
+        <h2 id="formTitle">Ваша групповая заявка</h2>
+        <p id="formIntro">Войдите или зарегистрируйтесь, чтобы сохранить заявку в своём аккаунте.</p>
+      </div>
+
       <div class="panel">
-        <div id="configNotice" class="notice notice-warn">Сайт пока работает в демонстрационном режиме. Для регистрации и отправки заявок владелец сайта должен подключить Supabase — инструкция находится в README.</div>
+        <div id="configNotice" class="notice notice-warn">
+          Сайт пока работает в демонстрационном режиме. Для регистрации и отправки заявок владелец сайта должен подключить Supabase — инструкция находится в README.
+        </div>
+
         <div id="authArea">
-          <div class="tabs"><button class="tab active" data-mode="signup">Регистрация</button><button class="tab" data-mode="login">Вход</button></div>
+          <div class="tabs">
+            <button class="tab active" data-mode="signup">Регистрация</button>
+            <button class="tab" data-mode="login">Вход</button>
+          </div>
+
           <form id="authForm">
-            <label>Электронная почта<input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-            <label>Пароль<input id="authPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Не менее 8 символов"></label>
+            <label>
+              Электронная почта
+              <input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+            </label>
+            <label>
+              Пароль
+              <input id="authPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Не менее 8 символов">
+            </label>
             <button class="button button-primary full" type="submit" id="authSubmit">Создать аккаунт</button>
           </form>
         </div>
+
         <div id="requestArea" hidden>
-          <div class="signed-in">Вы вошли как <strong id="userEmail"></strong><button id="logoutBtn" class="text-button">Выйти</button></div>
+          <div class="signed-in">
+            Вы вошли как <strong id="userEmail"></strong>
+            <button id="logoutBtn" class="text-button">Выйти</button>
+          </div>
+
           <form id="requestForm">
             <div class="form-grid">
-              <label>ФИО ответственного лица<input id="fullName" required maxlength="160" placeholder="Иванов Иван Иванович"></label>
-              <label>Номер телефона<input id="phone" type="tel" required maxlength="30" placeholder="+7 900 000-00-00"></label>
-              <label class="span-2">Наименование организации<input id="org" required maxlength="200" placeholder="Полное название организации"></label>
-              <label>Электронная почта для связи<input id="contactEmail" type="email" required maxlength="254" placeholder="name@example.com"></label>
-              <label>Примерное количество человек<input id="groupSize" type="number" min="1" max="100" required placeholder="Например, 20"></label>
+              <label>
+                ФИО ответственного лица
+                <input id="fullName" required maxlength="160" placeholder="Иванов Иван Иванович">
+              </label>
+
+              <label>
+                Номер телефона
+                <input id="phone" type="tel" required maxlength="30" placeholder="+7 900 000-00-00">
+              </label>
+
+              <label class="span-2">
+                Наименование организации
+                <input id="org" required maxlength="200" placeholder="Полное название организации">
+              </label>
+
+              <label>
+                Электронная почта для связи
+                <input id="contactEmail" type="email" required maxlength="254" placeholder="name@example.com">
+              </label>
+
+              <label>
+                Примерное количество человек
+                <input id="groupSize" type="number" min="1" max="100" required placeholder="Например, 20">
+              </label>
+
+              <label>
+                Желаемая дата экскурсии
+                <input id="preferredDate" type="date" required>
+              </label>
+
+              <label>
+                Желаемое время экскурсии
+                <select id="preferredTime" required>
+                  <option value="">Выберите время</option>
+                  <option value="10:00">10:00</option>
+                  <option value="11:00">11:00</option>
+                  <option value="12:00">12:00</option>
+                  <option value="13:00">13:00</option>
+                  <option value="14:00">14:00</option>
+                  <option value="15:00">15:00</option>
+                  <option value="16:00">16:00</option>
+                </select>
+              </label>
             </div>
-            <label class="consent"><input id="consent" type="checkbox" required> Я согласен(на) на обработку указанных данных для подготовки и отправки групповой заявки. Я ознакомился(лась) с тем, что BankTour — независимый сервис.</label>
+
+            <label class="consent">
+              <input id="consent" type="checkbox" required>
+              Я согласен(на) на обработку указанных данных для подготовки и отправки групповой заявки. Я ознакомился(лась) с тем, что BankTour — независимый сервис.
+            </label>
+
             <button class="button button-primary full" type="submit">Сохранить и отправить заявку</button>
           </form>
+
           <div id="result" class="notice" hidden></div>
         </div>
       </div>
     </section>
   </main>
-  <footer><span>© 2026 BankTour</span><span>Независимый сервис · Нижний Новгород</span></footer>
+
+  <footer>
+    <span>© 2026 BankTour</span>
+    <span>Независимый сервис · Нижний Новгород</span>
+  </footer>
+
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>

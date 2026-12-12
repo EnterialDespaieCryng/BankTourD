@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <title>BankTour — экскурсии Банка России</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-icon">₽</span><span>BankTour<small>НИЖНИЙ НОВГОРОД</small></span></a>
+    <nav><a href="#how">Как это работает</a><a href="#request">Заявка</a></nav>
+    <button id="accountBtn" class="button button-outline">Войти</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> СЕРВИС ГРУППОВЫХ ЗАЯВОК</div>
+        <h1>Экскурсия в мир<br><em>денег и истории</em></h1>
+        <p>Оставьте данные один раз — BankTour поможет отправить групповую заявку в музей Банка России в Нижнем Новгороде и сообщит о её статусе.</p>
+        <a class="button button-primary" href="#request">Оставить заявку <span>↗</span></a>
+        <p class="fineprint">BankTour — независимый сервис, не являющийся сайтом или официальным представителем Банка России.</p>
+      </div>
+      <div class="hero-art" aria-label="Декоративная иллюстрация">
+        <div class="coin coin-back"></div><div class="coin coin-front"><span>₽</span></div>
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="art-caption">ИСТОРИЯ<br>ФИНАНСОВ</div>
+      </div>
+    </section>
+
+    <section class="steps" id="how">
+      <div><span>01</span><h3>Создайте аккаунт</h3><p>Регистрация личного кабинета с подтверждением электронной почты.</p></div>
+      <div><span>02</span><h3>Заполните заявку</h3><p>Укажите контактные данные организации и примерный размер группы.</p></div>
+      <div><span>03</span><h3>Получите ответ</h3><p>Мы отправим запрос музею и покажем статус. Отправка не гарантирует бронирование.</p></div>
+    </section>
+
+    <section class="request-section" id="request">
+      <div class="section-heading"><div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</div><h2 id="formTitle">Ваша групповая заявка</h2><p id="formIntro">Войдите или зарегистрируйтесь, чтобы сохранить заявку в своём аккаунте.</p></div>
+      <div class="panel">
+        <div id="configNotice" class="notice notice-warn">Сайт пока работает в демонстрационном режиме. Для регистрации и отправки заявок владелец сайта должен подключить Supabase — инструкция находится в README.</div>
+        <div id="authArea">
+          <div class="tabs"><button class="tab active" data-mode="signup">Регистрация</button><button class="tab" data-mode="login">Вход</button></div>
+          <form id="authForm">
+            <label>Электронная почта<input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+            <label>Пароль<input id="authPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Не менее 8 символов"></label>
+            <button class="button button-primary full" type="submit" id="authSubmit">Создать аккаунт</button>
+          </form>
+        </div>
+        <div id="requestArea" hidden>
+          <div class="signed-in">Вы вошли как <strong id="userEmail"></strong><button id="logoutBtn" class="text-button">Выйти</button></div>
+          <form id="requestForm">
+            <div class="form-grid">
+              <label>ФИО ответственного лица<input id="fullName" required maxlength="160" placeholder="Иванов Иван Иванович"></label>
+              <label>Номер телефона<input id="phone" type="tel" required maxlength="30" placeholder="+7 900 000-00-00"></label>
+              <label class="span-2">Наименование организации<input id="org" required maxlength="200" placeholder="Полное название организации"></label>
+              <label>Электронная почта для связи<input id="contactEmail" type="email" required maxlength="254" placeholder="name@example.com"></label>
+              <label>Примерное количество человек<input id="groupSize" type="number" min="1" max="100" required placeholder="Например, 20"></label>
+            </div>
+            <label class="consent"><input id="consent" type="checkbox" required> Я согласен(на) на обработку указанных данных для подготовки и отправки групповой заявки. Я ознакомился(лась) с тем, что BankTour — независимый сервис.</label>
+            <button class="button button-primary full" type="submit">Сохранить и отправить заявку</button>
+          </form>
+          <div id="result" class="notice" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><span>© 2026 BankTour</span><span>Независимый сервис · Нижний Новгород</span></footer>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

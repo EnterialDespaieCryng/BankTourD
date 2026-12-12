@@ -1,42 +1,58 @@
 
+if (!window.supabase || !window.BANKTOUR_CONFIG) {
+  throw new Error('BankTour: Supabase или config.js не подключены.');
+}
+
 const { createClient } = window.supabase;
 const config = window.BANKTOUR_CONFIG;
 
-// Проверяем подключение Supabase
-if (!window.supabase || !config?.SUPABASE_URL || !config?.SUPABASE_ANON_KEY) {
-  throw new Error('BankTour: не удалось подключить Supabase. Проверьте config.js.');
+if (!config.SUPABASE_URL || !config.SUPABASE_ANON_KEY) {
+  throw new Error('BankTour: проверьте настройки Supabase в config.js.');
 }
-
-// Скрываем демонстрационное уведомление
-const configNotice = document.getElementById('configNotice');
-
-if (configNotice) {
-  configNotice.style.display = 'none';
-}
-
-const authSection = document.getElementById('authArea');
-const requestSection = document.getElementById('requestArea');
-const cabinetSection = document.getElementById('cabinetSection');
-const requestsList = document.getElementById('requestsList');
-const message = document.getElementById('result');
-
-const dateInput = document.getElementById('preferredDate');
-const timeInput = document.getElementById('preferredTime');
 
 const client = createClient(
   config.SUPABASE_URL,
   config.SUPABASE_ANON_KEY
 );
 
+const authArea = document.getElementById('authArea');
+const requestArea = document.getElementById('requestArea');
+const cabinetSection = document.getElementById('cabinetSection');
+const requestsList = document.getElementById('requestsList');
+const message = document.getElementById('result');
+const dateInput = document.getElementById('preferredDate');
+const timeInput = document.getElementById('preferredTime');
+
+const configNotice = document.getElementById('configNotice');
+if (configNotice) configNotice.hidden = true;
+
 let authMode = 'signup';
 
-const statusNames = {
-  saved: 'Сохранена',
-  email_sent: 'Письмо отправлено',
-  awaiting_reply: 'Ожидает ответа музея',
-  confirmed: 'Подтверждена',
-  declined: 'Отклонена',
-  error: 'Ошибка отправки'
+const statusInfo = {
+  saved: {
+    text: 'Сохранена · ожидает отправки',
+    color: 'yellow'
+  },
+  email_sent: {
+    text: 'Отправлена в музей',
+    color: 'yellow'
+  },
+  awaiting_reply: {
+    text: 'На рассмотрении',
+    color: 'yellow'
+  },
+  confirmed: {
+    text: 'Одобрена',
+    color: 'green'
+  },
+  declined: {
+    text: 'Отклонена',
+    color: 'red'
+  },
+  error: {
+    text: 'Ошибка отправки',
+    color: 'red'
+  }
 };
 
 function showMessage(text, success = false) {
@@ -56,8 +72,6 @@ function updateMinimumDate() {
   dateInput.min = `${year}-${month}-${day}`;
 }
 
-updateMinimumDate();
-
 function setAuthMode(mode) {
   authMode = mode;
 
@@ -72,14 +86,81 @@ function setAuthMode(mode) {
     mode === 'signup' ? 'new-password' : 'current-password';
 }
 
-document.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    setAuthMode(tab.dataset.mode);
+function formatDate(value) {
+  if (!value) return 'Не указана';
+
+  const parts = value.split('-');
+  if (parts.length !== 3) return value;
+
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+function createRequestCard(request) {
+  const card = document.createElement('article');
+  card.className = 'request-card';
+
+  const top = document.createElement('div');
+  top.className = 'request-card-top';
+
+  const title = document.createElement('h3');
+  title.textContent = 'Групповая экскурсия';
+
+  const status = statusInfo[request.status] || {
+    text: request.status || 'Неизвестен',
+    color: 'yellow'
+  };
+
+  const badge = document.createElement('span');
+  badge.className = `status-badge status-${status.color}`;
+
+  const dot = document.createElement('span');
+  dot.className = 'status-dot';
+
+  const statusText = document.createElement('span');
+  statusText.textContent = status.text;
+
+  badge.append(dot, statusText);
+  top.append(title, badge);
+
+  const details = document.createElement('div');
+  details.className = 'request-details';
+
+  const fields = [
+    ['Дата экскурсии', formatDate(request.preferred_date)],
+    ['Время', request.preferred_time || 'Не указано'],
+    ['Количество человек', request.group_size ?? 'Не указано']
+  ];
+
+  fields.forEach(([label, value]) => {
+    const item = document.createElement('div');
+    item.className = 'request-detail';
+
+    const caption = document.createElement('span');
+    caption.textContent = label;
+
+    const content = document.createElement('strong');
+    content.textContent = String(value);
+
+    item.append(caption, content);
+    details.appendChild(item);
   });
-});
+
+  const number = document.createElement('small');
+  number.className = 'request-number';
+  number.textContent = `Номер заявки: ${request.id}`;
+
+  card.append(top, details, number);
+
+  return card;
+}
 
 async function loadRequests() {
-  requestsList.textContent = 'Загрузка заявок...';
+  requestsList.replaceChildren();
+
+  const loading = document.createElement('p');
+  loading.className = 'requests-message';
+  loading.textContent = 'Загружаем ваши заявки...';
+  requestsList.appendChild(loading);
 
   const { data, error } = await client
     .from('group_requests')
@@ -88,50 +169,24 @@ async function loadRequests() {
     )
     .order('created_at', { ascending: false });
 
-  console.log('BankTour: заявки Supabase', { data, error });
-
   if (error) {
     requestsList.textContent =
-      'Ошибка загрузки заявок: ' + error.message;
-    return;
-  }
-
-  if (!data || data.length === 0) {
-    requestsList.textContent = 'У вас пока нет сохранённых заявок.';
+      'Не удалось загрузить заявки: ' + error.message;
     return;
   }
 
   requestsList.replaceChildren();
 
+  if (!data || data.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'requests-message';
+    empty.textContent = 'У вас пока нет сохранённых заявок.';
+    requestsList.appendChild(empty);
+    return;
+  }
+
   data.forEach((request) => {
-    const card = document.createElement('div');
-    card.style.border = '1px solid #ccc';
-    card.style.borderRadius = '12px';
-    card.style.padding = '16px';
-    card.style.marginTop = '14px';
-
-    const title = document.createElement('h3');
-    title.textContent = 'Ваша групповая заявка';
-
-    const details = document.createElement('p');
-
-    details.textContent =
-      'Дата экскурсии: ' +
-      (request.preferred_date || 'Не указана') +
-      '\nВремя: ' +
-      (request.preferred_time || 'Не указано') +
-      '\nКоличество человек: ' +
-      request.group_size +
-      '\nСтатус: ' +
-      (statusNames[request.status] || request.status);
-
-    details.style.whiteSpace = 'pre-line';
-
-    const number = document.createElement('small');
-    number.textContent = 'Номер заявки: ' + request.id;
-
-    card.append(title, details, number);
-    requestsList.appendChild(card);
+    requestsList.appendChild(createRequestCard(request));
   });
 }
 
@@ -145,15 +200,23 @@ async function checkUser() {
 
   const user = data.session?.user;
 
-  authSection.hidden = Boolean(user);
-  requestSection.hidden = !user;
-  cabinetSection.style.display = user ? 'block' : 'none';
+  authArea.hidden = Boolean(user);
+  requestArea.hidden = !user;
+  cabinetSection.hidden = !user;
 
   if (user) {
     document.getElementById('userEmail').textContent = user.email;
     await loadRequests();
   }
 }
+
+updateMinimumDate();
+
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    setAuthMode(tab.dataset.mode);
+  });
+});
 
 document.getElementById('authForm').addEventListener(
   'submit',
@@ -162,8 +225,8 @@ document.getElementById('authForm').addEventListener(
 
     const email = document.getElementById('authEmail').value.trim();
     const password = document.getElementById('authPassword').value;
-
     const button = document.getElementById('authSubmit');
+
     button.disabled = true;
 
     try {
@@ -177,9 +240,10 @@ document.getElementById('authForm').addEventListener(
 
         if (data.session) {
           showMessage('Регистрация успешна!', true);
+          await checkUser();
         } else {
           showMessage(
-            'Регистрация успешна! Подтвердите электронную почту, затем войдите.',
+            'Регистрация успешна! Подтвердите почту, затем войдите.',
             true
           );
         }
@@ -284,17 +348,9 @@ document.getElementById('requestForm').addEventListener(
 
       if (error) throw error;
 
-      if (!data.preferred_date || !data.preferred_time) {
-        throw new Error('Дата или время не сохранились.');
-      }
-
       showMessage(
-        'Заявка сохранена! Дата: ' +
-        data.preferred_date +
-        ', время: ' +
-        data.preferred_time +
-        '. Номер: ' +
-        data.id,
+        'Заявка сохранена! Номер: ' + data.id +
+        '. Отправка в музей пока не выполняется автоматически.',
         true
       );
 
@@ -302,8 +358,6 @@ document.getElementById('requestForm').addEventListener(
       updateMinimumDate();
 
       await loadRequests();
-
-      // Отправка писем временно отключена.
     } catch (error) {
       showMessage('Ошибка сохранения: ' + error.message);
     } finally {
@@ -313,7 +367,7 @@ document.getElementById('requestForm').addEventListener(
 );
 
 document.getElementById('refreshRequests')
-  ?.addEventListener('click', loadRequests);
+  .addEventListener('click', loadRequests);
 
 client.auth.onAuthStateChange(() => {
   checkUser();

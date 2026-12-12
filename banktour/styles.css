@@ -190,3 +190,191 @@ footer {
   }
 }
 
+/* BANKTOUR REQUEST CARDS */
+
+.cabinet-card {
+  margin-top: 28px;
+  padding: 25px;
+  border: 1px solid #d8b36b;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #203b62, #10213e);
+  color: #fff;
+  box-shadow: 0 12px 35px #0003;
+}
+
+.cabinet-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.cabinet-heading h2 {
+  margin: 8px 0;
+  color: #e5bd75;
+  font: 800 27px Manrope, sans-serif;
+}
+
+.cabinet-heading p {
+  margin: 0;
+  color: #c1cde0;
+  font-size: 13px;
+}
+
+.cabinet-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border: 2px solid #d8b36b;
+  border-radius: 50%;
+  color: #e5bd75;
+  font: 700 30px Georgia;
+}
+
+.cabinet-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 25px;
+  padding: 15px 0;
+  border-top: 1px solid #ffffff25;
+  border-bottom: 1px solid #ffffff25;
+  font-weight: 700;
+}
+
+.cabinet-toolbar button {
+  background: transparent;
+  border: 1px solid #d8b36b;
+  border-radius: 7px;
+  padding: 9px 13px;
+  color: #f3d89e;
+  cursor: pointer;
+}
+
+.request-card {
+  margin-top: 15px;
+  padding: 19px;
+  border: 1px solid #405b7e;
+  border-radius: 12px;
+  background: #10213d;
+}
+
+.request-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.request-card h3 {
+  margin: 0;
+  color: #fff;
+  font: 700 16px Manrope, sans-serif;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-yellow {
+  color: #ffdf91;
+  background: #59451f;
+}
+
+.status-yellow .status-dot {
+  background: #f5c34e;
+  box-shadow: 0 0 9px #f5c34e88;
+}
+
+.status-green {
+  color: #a7efc1;
+  background: #174b37;
+}
+
+.status-green .status-dot {
+  background: #40d982;
+  box-shadow: 0 0 9px #40d98288;
+}
+
+.status-red {
+  color: #ffb0b0;
+  background: #572b35;
+}
+
+.status-red .status-dot {
+  background: #ff6262;
+  box-shadow: 0 0 9px #ff626288;
+}
+
+.request-details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 19px;
+}
+
+.request-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.request-detail span {
+  color: #9eafc9;
+  font-size: 11px;
+}
+
+.request-detail strong {
+  color: #fff;
+  font-size: 13px;
+}
+
+.request-number {
+  display: block;
+  margin-top: 17px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff20;
+  color: #9eafc9;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.requests-message {
+  color: #c1cde0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media(max-width:600px) {
+  .cabinet-card {
+    padding: 17px;
+  }
+
+  .request-details {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .request-card-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+

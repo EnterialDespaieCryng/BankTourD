@@ -148,12 +148,26 @@
       status: 'saved'
     };
 
-    const { data, error } = await client
-      .from('group_requests')
-      .insert(payload)
-      .select('id')
-      .single();
+  const { data, error } = await client
+  .from('group_requests')
+  .insert(payload)
+  .select('id, preferred_date, preferred_time')
+  .single();
 
+if (error) {
+  return showMessage(
+    'Ошибка сохранения: ' + error.message
+  );
+}
+
+if (!data.preferred_date || !data.preferred_time) {
+  return showMessage(
+    'Дата или время не сохранились. ' +
+    'Дата: ' + (data.preferred_date || 'пусто') +
+    ', время: ' + (data.preferred_time || 'пусто') +
+    '. Номер заявки: ' + data.id
+  );
+}
     if (error) {
       return showMessage(
         'Не удалось сохранить заявку: ' + error.message

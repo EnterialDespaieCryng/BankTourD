@@ -1,6 +1,7 @@
 
 (() => {
   const cfg = window.BANKTOUR_CONFIG || {};
+
   const configured = Boolean(
     cfg.SUPABASE_URL &&
     cfg.SUPABASE_ANON_KEY &&
@@ -20,7 +21,7 @@
   let mode = 'signup';
   let client = null;
 
-  // Запрещаем выбирать прошедшие даты
+  // Минимальная дата — сегодня
   if (dateInput) {
     const today = new Date();
     const localDate = new Date(
@@ -63,6 +64,7 @@
     }
   }
 
+  // Переключение регистрации и входа
   document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', () => {
       mode = tab.dataset.mode;
@@ -81,18 +83,21 @@
     });
   });
 
+  // Переход к личному кабинету
   document.getElementById('accountBtn').addEventListener('click', () => {
     document.getElementById('request').scrollIntoView({
       behavior: 'smooth'
     });
   });
 
+  // Выход из аккаунта
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     if (client) {
       await client.auth.signOut();
     }
   });
 
+  // Регистрация и вход
   authForm.addEventListener('submit', async e => {
     e.preventDefault();
 
@@ -103,11 +108,9 @@
     const email = document.getElementById('authEmail').value.trim();
     const password = document.getElementById('authPassword').value;
 
-    const fn = mode === 'signup'
-      ? client.auth.signUp({ email, password })
-      : client.auth.signInWithPassword({ email, password });
-
-    const { error, data } = await fn;
+    const { error, data } = mode === 'signup'
+      ? await client.auth.signUp({ email, password })
+      : await client.auth.signInWithPassword({ email, password });
 
     if (error) {
       return alert(error.message);
@@ -118,6 +121,7 @@
     }
   });
 
+  // Сохранение групповой заявки
   requestForm.addEventListener('submit', async e => {
     e.preventDefault();
 
@@ -148,53 +152,28 @@
       status: 'saved'
     };
 
-  const { data, error } = await client
-  .from('group_requests')
-  .insert(payload)
-  .select('id, preferred_date, preferred_time')
-  .single();
+    const { data, error } = await client
+      .from('group_requests')
+      .insert(payload)
+      .select('id, preferred_date, preferred_time')
+      .single();
 
-if (error) {
-  return showMessage(
-    'Ошибка сохранения: ' + error.message
-  );
-}
-
-if (!data.preferred_date || !data.preferred_time) {
-  return showMessage(
-    'Дата или время не сохранились. ' +
-    'Дата: ' + (data.preferred_date || 'пусто') +
-    ', время: ' + (data.preferred_time || 'пусто') +
-    '. Номер заявки: ' + data.id
-  );
-}
     if (error) {
       return showMessage(
-        'Не удалось сохранить заявку: ' + error.message
+        'Ошибка сохранения: ' + error.message
       );
     }
 
-    const { error: sendError } = await client.functions.invoke(
-      'send-group-request',
-      {
-        body: { request_id: data.id }
-      }
+    // ВРЕМЕННО: почта отключена для проверки базы данных
+    showMessage(
+      'Проверка сохранения завершена. ' +
+      'Дата: ' + (data.preferred_date || 'НЕ СОХРАНИЛАСЬ') +
+      ', время: ' + (data.preferred_time || 'НЕ СОХРАНИЛОСЬ') +
+      '. Номер заявки: ' + data.id,
+      Boolean(data.preferred_date && data.preferred_time)
     );
 
-    if (sendError) {
-      showMessage(
-        'Заявка сохранена, но письмо не отправлено. ' +
-        'Номер заявки: ' + data.id
-      );
-    } else {
-      showMessage(
-        'Заявка отправлена музею на рассмотрение. ' +
-        'Это ещё не подтверждение бронирования. ' +
-        'Номер заявки: ' + data.id,
-        true
-      );
-    }
-
-    requestForm.reset();
+    // Не отправляем письмо на время проверки
+    return;
   });
 })();

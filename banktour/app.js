@@ -1,16 +1,11 @@
-
 const { createClient } = window.supabase;
 const config = window.BANKTOUR_CONFIG;
+
 const configNotice = document.getElementById('configNotice');
 
-if (
-  config?.SUPABASE_URL &&
-  config?.SUPABASE_ANON_KEY &&
-  window.supabase?.createClient
-) {
-  configNotice.hidden = true;
+if (configNotice) {
+  configNotice.style.display = 'none';
 }
-
 
 const authSection = document.getElementById('authArea');
 const requestSection = document.getElementById('requestArea');

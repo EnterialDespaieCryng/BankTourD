@@ -41,6 +41,7 @@ async function checkUser() {
   cabinetSection.style.display = user ? 'block' : 'none';
 
   if (user) {
+    console.log('BankTour: загрузка заявок запущена');
     await loadRequests();
   }
 }

@@ -1,7 +1,7 @@
 
-const { createClient } = supabase;
-
+const { createClient } = window.supabase;
 const config = window.BANKTOUR_CONFIG;
+
 
 const authSection = document.getElementById('authArea');
 const requestSection = document.getElementById('requestArea');

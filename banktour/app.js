@@ -1,6 +1,13 @@
+
 const { createClient } = window.supabase;
 const config = window.BANKTOUR_CONFIG;
 
+// Проверяем подключение Supabase
+if (!window.supabase || !config?.SUPABASE_URL || !config?.SUPABASE_ANON_KEY) {
+  throw new Error('BankTour: не удалось подключить Supabase. Проверьте config.js.');
+}
+
+// Скрываем демонстрационное уведомление
 const configNotice = document.getElementById('configNotice');
 
 if (configNotice) {

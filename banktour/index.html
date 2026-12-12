@@ -11,20 +11,33 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#"><span class="brand-icon">₽</span><span>BankTour<small>НИЖНИЙ НОВГОРОД</small></span></a>
-    <nav><a href="#how">Как это работает</a><a href="#request">Заявка</a></nav>
+    <a class="brand" href="#">
+      <span class="brand-icon">₽</span>
+      <span>BankTour<small>НИЖНИЙ НОВГОРОД</small></span>
+    </a>
+    <nav>
+      <a href="#how">Как это работает</a>
+      <a href="#request">Заявка</a>
+    </nav>
     <button id="accountBtn" class="button button-outline">Войти</button>
   </header>
 
   <main>
     <section class="hero">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pulse"></span> СЕРВИС ГРУППОВЫХ ЗАЯВОК</div>
+        <div class="eyebrow">
+          <span class="pulse"></span> СЕРВИС ГРУППОВЫХ ЗАЯВОК
+        </div>
         <h1>Экскурсия в мир<br><em>денег и истории</em></h1>
         <p>Оставьте данные один раз — BankTour поможет отправить групповую заявку в музей Банка России в Нижнем Новгороде и сообщит о её статусе.</p>
-        <a class="button button-primary" href="#request">Оставить заявку <span>↗</span></a>
-        <p class="fineprint">BankTour — независимый сервис, не являющийся сайтом или официальным представителем Банка России.</p>
+        <a class="button button-primary" href="#request">
+          Оставить заявку <span>↗</span>
+        </a>
+        <p class="fineprint">
+          BankTour — независимый сервис, не являющийся сайтом или официальным представителем Банка России.
+        </p>
       </div>
+
       <div class="hero-art" aria-label="Декоративная иллюстрация">
         <div class="coin coin-back"></div>
         <div class="coin coin-front"><span>₽</span></div>
@@ -79,7 +92,9 @@
               Пароль
               <input id="authPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Не менее 8 символов">
             </label>
-            <button class="button button-primary full" type="submit" id="authSubmit">Создать аккаунт</button>
+            <button class="button button-primary full" type="submit" id="authSubmit">
+              Создать аккаунт
+            </button>
           </form>
         </div>
 
@@ -118,7 +133,12 @@
 
               <label>
                 Желаемая дата экскурсии
-                <input id="preferredDate" type="date" required>
+                <input
+                  id="preferredDate"
+                  type="date"
+                  required
+                  autocomplete="off"
+                >
               </label>
 
               <label>
@@ -141,7 +161,9 @@
               Я согласен(на) на обработку указанных данных для подготовки и отправки групповой заявки. Я ознакомился(лась) с тем, что BankTour — независимый сервис.
             </label>
 
-            <button class="button button-primary full" type="submit">Сохранить и отправить заявку</button>
+            <button class="button button-primary full" type="submit">
+              Сохранить и отправить заявку
+            </button>
           </form>
 
           <div id="result" class="notice" hidden></div>

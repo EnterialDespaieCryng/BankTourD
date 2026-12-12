@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b2d">
+  <meta name="theme-color" content="#09162d">
   <title>BankTour — экскурсии Банка России</title>
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -19,7 +19,10 @@
       <a href="#how">Как это работает</a>
       <a href="#request">Заявка</a>
     </nav>
-    <button id="accountBtn" class="button button-outline">Войти</button>
+    <button id="accountBtn" class="button button-outline" type="button"
+      onclick="document.getElementById('request').scrollIntoView({behavior:'smooth'})">
+      Личный кабинет
+    </button>
   </header>
 
   <main>
@@ -29,7 +32,7 @@
           <span class="pulse"></span> СЕРВИС ГРУППОВЫХ ЗАЯВОК
         </div>
         <h1>Экскурсия в мир<br><em>денег и истории</em></h1>
-        <p>Оставьте данные один раз — BankTour поможет отправить групповую заявку в музей Банка России в Нижнем Новгороде и сообщит о её статусе.</p>
+        <p>Оставьте данные один раз — BankTour поможет подготовить групповую заявку в музей Банка России в Нижнем Новгороде и сообщит о её статусе.</p>
         <a class="button button-primary" href="#request">
           Оставить заявку <span>↗</span>
         </a>
@@ -61,7 +64,7 @@
       <div>
         <span>03</span>
         <h3>Получите ответ</h3>
-        <p>Мы отправим запрос музею и покажем статус. Отправка не гарантирует бронирование.</p>
+        <p>После отправки запроса музею ожидайте подтверждения. Сохранение заявки не гарантирует бронирование.</p>
       </div>
     </section>
 
@@ -74,25 +77,13 @@
 
       <div class="panel">
         <div id="configNotice" class="notice notice-warn">
-          Сайт пока работает в демонстрационном режиме. Для регистрации и отправки заявок владелец сайта должен подключить Supabase — инструкция находится в README.
+          Сайт пока работает в демонстрационном режиме. Проверьте подключение Supabase.
         </div>
-         <section id="cabinetSection" style="display: none;">
-  <h2>Личный кабинет</h2>
-  <p>Мои заявки на экскурсии</p>
-
-  <button type="button" id="refreshRequests">
-    Обновить список
-  </button>
-
-  <div id="requestsList">
-    Загрузка заявок...
-  </div>
-</section>
 
         <div id="authArea">
           <div class="tabs">
-            <button class="tab active" data-mode="signup">Регистрация</button>
-            <button class="tab" data-mode="login">Вход</button>
+            <button class="tab active" data-mode="signup" type="button">Регистрация</button>
+            <button class="tab" data-mode="login" type="button">Вход</button>
           </div>
 
           <form id="authForm">
@@ -113,7 +104,7 @@
         <div id="requestArea" hidden>
           <div class="signed-in">
             Вы вошли как <strong id="userEmail"></strong>
-            <button id="logoutBtn" class="text-button">Выйти</button>
+            <button id="logoutBtn" class="text-button" type="button">Выйти</button>
           </div>
 
           <form id="requestForm">
@@ -145,12 +136,7 @@
 
               <label>
                 Желаемая дата экскурсии
-                <input
-                  id="preferredDate"
-                  type="date"
-                  required
-                  autocomplete="off"
-                >
+                <input id="preferredDate" type="date" required autocomplete="off">
               </label>
 
               <label>
@@ -174,12 +160,33 @@
             </label>
 
             <button class="button button-primary full" type="submit">
-              Сохранить и отправить заявку
+              Сохранить заявку
             </button>
           </form>
 
           <div id="result" class="notice" hidden></div>
         </div>
+
+        <!-- Единственный блок личного кабинета -->
+        <section id="cabinetSection" class="cabinet-card" hidden>
+          <div class="cabinet-heading">
+            <div>
+              <div class="eyebrow">ВАШ ПРОФИЛЬ</div>
+              <h2>Личный кабинет</h2>
+              <p>История ваших заявок на экскурсии</p>
+            </div>
+            <span class="cabinet-icon">₽</span>
+          </div>
+
+          <div class="cabinet-toolbar">
+            <span>Мои заявки</span>
+            <button type="button" id="refreshRequests">↻ Обновить</button>
+          </div>
+
+          <div id="requestsList" aria-live="polite">
+            Загрузка заявок...
+          </div>
+        </section>
       </div>
     </section>
   </main>
@@ -188,18 +195,7 @@
     <span>© 2026 BankTour</span>
     <span>Независимый сервис · Нижний Новгород</span>
   </footer>
-  <section id="cabinetSection" style="display: none;">
-  <h2>Личный кабинет</h2>
-  <p>Мои заявки на экскурсии</p>
 
-  <button type="button" id="refreshRequests">
-    Обновить список
-  </button>
-
-  <div id="requestsList">
-    Загрузка заявок...
-  </div>
-</section>
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>

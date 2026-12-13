@@ -1,8 +1,10 @@
 
 /* =========================================
    BANKTOUR — MAIN APPLICATION
-   User cabinet + Secure admin panel
-   Automatic email sending
+   Excursion catalogue
+   User cabinet
+   Admin panel
+   Email sending
 ========================================= */
 
 if (!window.supabase || !window.BANKTOUR_CONFIG) {
@@ -36,6 +38,11 @@ const timeInput = document.getElementById('preferredTime');
 
 const configNotice = document.getElementById('configNotice');
 
+const excursionSelect = document.getElementById('excursionSelect');
+const excursionDescription = document.getElementById('excursionDescription');
+const officialExcursionLink = document.getElementById('officialExcursionLink');
+const excursionsCatalog = document.getElementById('excursionsCatalog');
+
 if (configNotice) {
   configNotice.hidden = true;
 }
@@ -51,6 +58,11 @@ let isAdmin = false;
 let adminSection = null;
 let adminRequestsList = null;
 let adminMessage = null;
+
+let excursions = [];
+let excursionsLoaded = false;
+
+const excursionMap = new Map();
 
 /* =========================================
    STATUSES
@@ -148,6 +160,185 @@ function formatDateTime(value) {
   if (!value) return 'Не указано';
 
   return new Date(value).toLocaleString('ru-RU');
+}
+
+/* =========================================
+   EXCURSION CATALOGUE
+========================================= */
+
+function getExcursionName(excursionId) {
+  if (!excursionId) return 'Экскурсия не указана';
+
+  const excursion = excursionMap.get(excursionId);
+
+  return excursion?.name || 'Экскурсия';
+}
+
+function renderExcursionDetails() {
+  if (!excursionSelect) return;
+
+  const selectedId = excursionSelect.value;
+  const excursion = excursionMap.get(selectedId);
+
+  if (!excursion) {
+    if (excursionDescription) {
+      excursionDescription.textContent =
+        'Выберите программу, чтобы увидеть подробности.';
+    }
+
+    if (officialExcursionLink) {
+      officialExcursionLink.hidden = true;
+    }
+
+    return;
+  }
+
+  if (excursionDescription) {
+    excursionDescription.textContent =
+      `Продолжительность: ${excursion.duration_minutes} минут. ` +
+      `Аудитория: ${excursion.audience}.`;
+  }
+
+  if (officialExcursionLink) {
+    officialExcursionLink.href = excursion.official_url;
+    officialExcursionLink.hidden = false;
+  }
+}
+
+function renderExcursionsCatalog() {
+  if (!excursionsCatalog) return;
+
+  excursionsCatalog.replaceChildren();
+
+  if (!excursions.length) {
+    const empty = document.createElement('p');
+    empty.className = 'catalog-loading';
+    empty.textContent = 'Сейчас нет доступных экскурсий.';
+    excursionsCatalog.appendChild(empty);
+    return;
+  }
+
+  excursions.forEach((excursion) => {
+    const card = document.createElement('article');
+    card.className = 'excursion-card';
+
+    const icon = document.createElement('div');
+    icon.className = 'excursion-card-icon';
+    icon.textContent = '₽';
+
+    const title = document.createElement('h3');
+    title.textContent = excursion.name;
+
+    const duration = document.createElement('p');
+    duration.textContent =
+      `Продолжительность: ${excursion.duration_minutes} минут`;
+
+    const audience = document.createElement('p');
+    audience.textContent =
+      `Аудитория: ${excursion.audience}`;
+
+    const link = document.createElement('a');
+    link.className = 'official-link';
+    link.href = excursion.official_url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Подробнее на сайте музея ↗';
+
+    const chooseButton = document.createElement('button');
+    chooseButton.type = 'button';
+    chooseButton.className = 'button button-primary';
+    chooseButton.textContent = 'Выбрать экскурсию';
+
+    chooseButton.addEventListener('click', () => {
+      if (!excursionSelect) return;
+
+      excursionSelect.value = excursion.id;
+      renderExcursionDetails();
+
+      document.getElementById('request')?.scrollIntoView({
+        behavior: 'smooth'
+      });
+
+      excursionSelect.focus();
+    });
+
+    card.append(
+      icon,
+      title,
+      duration,
+      audience,
+      link,
+      chooseButton
+    );
+
+    excursionsCatalog.appendChild(card);
+  });
+}
+
+async function loadExcursions() {
+  if (!excursionSelect) return;
+
+  excursionSelect.innerHTML =
+    '<option value="">Загружаем каталог...</option>';
+
+  if (excursionsCatalog) {
+    excursionsCatalog.textContent = 'Загружаем каталог экскурсий...';
+  }
+
+  const { data, error } = await client
+    .from('excursions')
+    .select(
+      'id, slug, name, duration_minutes, audience, official_url, is_active'
+    )
+    .eq('is_active', true)
+    .order('name', { ascending: true });
+
+  if (error) {
+    console.error('Ошибка загрузки каталога:', error);
+
+    excursionSelect.innerHTML =
+      '<option value="">Каталог временно недоступен</option>';
+
+    if (excursionDescription) {
+      excursionDescription.textContent =
+        'Не удалось загрузить каталог. Проверьте, выполнена ли SQL-миграция таблицы excursions.';
+    }
+
+    if (excursionsCatalog) {
+      excursionsCatalog.textContent =
+        'Каталог пока недоступен. Необходимо выполнить SQL-миграцию в Supabase.';
+    }
+
+    excursionsLoaded = false;
+    return;
+  }
+
+  excursions = data || [];
+  excursionMap.clear();
+
+  excursions.forEach((excursion) => {
+    excursionMap.set(excursion.id, excursion);
+  });
+
+  excursionSelect.replaceChildren();
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Выберите экскурсию';
+  excursionSelect.appendChild(placeholder);
+
+  excursions.forEach((excursion) => {
+    const option = document.createElement('option');
+    option.value = excursion.id;
+    option.textContent = excursion.name;
+
+    excursionSelect.appendChild(option);
+  });
+
+  excursionsLoaded = true;
+
+  renderExcursionsCatalog();
+  renderExcursionDetails();
 }
 
 /* =========================================
@@ -249,9 +440,7 @@ async function retryRequestEmail(requestId, button) {
   } catch (error) {
     console.error('Ошибка отправки:', error);
 
-    showMessage(
-      'Ошибка отправки: ' + error.message
-    );
+    showMessage('Ошибка отправки: ' + error.message);
 
   } finally {
     button.disabled = false;
@@ -271,7 +460,7 @@ function createRequestCard(request) {
   top.className = 'request-card-top';
 
   const title = document.createElement('h3');
-  title.textContent = 'Групповая экскурсия';
+  title.textContent = getExcursionName(request.excursion_id);
 
   const status = statusInfo[request.status] || {
     text: request.status || 'Неизвестен',
@@ -319,7 +508,6 @@ function createRequestCard(request) {
 
   card.append(top, details, number);
 
-  // Повторная отправка только для сохранённых заявок и ошибок.
   if (['saved', 'error'].includes(request.status)) {
     const retryButton = document.createElement('button');
 
@@ -361,7 +549,7 @@ async function loadRequests() {
   const { data, error } = await client
     .from('group_requests')
     .select(
-      'id, preferred_date, preferred_time, group_size, status, created_at'
+      'id, excursion_id, preferred_date, preferred_time, group_size, status, created_at'
     )
     .order('created_at', { ascending: false });
 
@@ -459,7 +647,7 @@ function createAdminRequestCard(request) {
   top.className = 'request-card-top';
 
   const title = document.createElement('h3');
-  title.textContent = 'Заявка на экскурсию';
+  title.textContent = getExcursionName(request.excursion_id);
 
   const status = statusInfo[request.status] || {
     text: request.status || 'Неизвестен',
@@ -583,7 +771,7 @@ async function loadAdminRequests() {
   const { data, error } = await client
     .from('group_requests')
     .select(
-      'id, user_id, full_name, phone, organization, contact_email, group_size, preferred_date, preferred_time, status, created_at'
+      'id, user_id, excursion_id, full_name, phone, organization, contact_email, group_size, preferred_date, preferred_time, status, created_at'
     )
     .order('created_at', { ascending: false });
 
@@ -750,6 +938,10 @@ document.querySelectorAll('.tab').forEach((tab) => {
   });
 });
 
+if (excursionSelect) {
+  excursionSelect.addEventListener('change', renderExcursionDetails);
+}
+
 /* =========================================
    REGISTRATION AND LOGIN
 ========================================= */
@@ -842,6 +1034,21 @@ document.getElementById('requestForm').addEventListener(
       return;
     }
 
+    if (!excursionsLoaded) {
+      showMessage(
+        'Каталог экскурсий пока недоступен. Попробуйте позже.'
+      );
+      return;
+    }
+
+    const selectedExcursionId = excursionSelect?.value;
+
+    if (!selectedExcursionId || !excursionMap.has(selectedExcursionId)) {
+      showMessage('Сначала выберите экскурсию.');
+      excursionSelect?.focus();
+      return;
+    }
+
     const selectedDate = dateInput.value;
     const selectedTime = timeInput.value;
 
@@ -872,13 +1079,23 @@ document.getElementById('requestForm').addEventListener(
       return;
     }
 
+    const groupSize = Number(
+      document.getElementById('groupSize').value
+    );
+
+    if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 100) {
+      showMessage('Количество участников должно быть от 1 до 100.');
+      return;
+    }
+
     const payload = {
       user_id: user.id,
+      excursion_id: selectedExcursionId,
       full_name: document.getElementById('fullName').value.trim(),
       phone: document.getElementById('phone').value.trim(),
       organization: document.getElementById('org').value.trim(),
       contact_email: document.getElementById('contactEmail').value.trim(),
-      group_size: Number(document.getElementById('groupSize').value),
+      group_size: groupSize,
       preferred_date: selectedDate,
       preferred_time: selectedTime,
       status: 'saved'
@@ -888,6 +1105,7 @@ document.getElementById('requestForm').addEventListener(
 
     if (submitButton) {
       submitButton.disabled = true;
+      submitButton.textContent = 'Сохраняем заявку...';
     }
 
     try {
@@ -896,7 +1114,7 @@ document.getElementById('requestForm').addEventListener(
       const { data, error } = await client
         .from('group_requests')
         .insert(payload)
-        .select('id, preferred_date, preferred_time')
+        .select('id, excursion_id, preferred_date, preferred_time')
         .single();
 
       if (error) throw error;
@@ -923,7 +1141,7 @@ document.getElementById('requestForm').addEventListener(
           console.error('Ошибка отправки письма:', mailError);
 
           emailMessage =
-            'Заявка сохранена, но результат отправки не подтверждён. Не отправляйте её повторно до проверки.';
+            'Заявка сохранена, но результат отправки не подтверждён. Не повторяйте отправку до проверки.';
         } else if (mailData?.error) {
           console.error('Ошибка Edge Function:', mailData.error);
 
@@ -961,6 +1179,7 @@ document.getElementById('requestForm').addEventListener(
       document.getElementById('requestForm').reset();
 
       updateMinimumDate();
+      renderExcursionDetails();
 
       await loadRequests();
 
@@ -978,6 +1197,7 @@ document.getElementById('requestForm').addEventListener(
     } finally {
       if (submitButton) {
         submitButton.disabled = false;
+        submitButton.textContent = 'Сохранить заявку';
       }
     }
   }
@@ -1014,4 +1234,5 @@ client.auth.onAuthStateChange((event, session) => {
    START APPLICATION
 ========================================= */
 
+loadExcursions();
 checkUser();

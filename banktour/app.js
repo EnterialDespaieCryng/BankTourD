@@ -1,4 +1,9 @@
 
+/* =========================================
+   BANKTOUR — MAIN APPLICATION
+   User cabinet + Secure admin panel
+========================================= */
+
 if (!window.supabase || !window.BANKTOUR_CONFIG) {
   throw new Error('BankTour: Supabase или config.js не подключены.');
 }
@@ -15,18 +20,40 @@ const client = createClient(
   config.SUPABASE_ANON_KEY
 );
 
+/* =========================================
+   DOM ELEMENTS
+========================================= */
+
 const authArea = document.getElementById('authArea');
 const requestArea = document.getElementById('requestArea');
 const cabinetSection = document.getElementById('cabinetSection');
 const requestsList = document.getElementById('requestsList');
 const message = document.getElementById('result');
+
 const dateInput = document.getElementById('preferredDate');
 const timeInput = document.getElementById('preferredTime');
 
 const configNotice = document.getElementById('configNotice');
-if (configNotice) configNotice.hidden = true;
+
+if (configNotice) {
+  configNotice.hidden = true;
+}
+
+/* =========================================
+   APPLICATION STATE
+========================================= */
 
 let authMode = 'signup';
+let currentUser = null;
+let isAdmin = false;
+
+let adminSection = null;
+let adminRequestsList = null;
+let adminMessage = null;
+
+/* =========================================
+   STATUSES
+========================================= */
 
 const statusInfo = {
   saved: {
@@ -55,16 +82,50 @@ const statusInfo = {
   }
 };
 
+const availableStatuses = [
+  'saved',
+  'email_sent',
+  'awaiting_reply',
+  'confirmed',
+  'declined',
+  'error'
+];
+
+/* =========================================
+   MESSAGES
+========================================= */
+
 function showMessage(text, success = false) {
+  if (!message) return;
+
   message.hidden = false;
   message.textContent = text;
+
   message.className = success
     ? 'notice notice-success'
     : 'notice notice-warn';
 }
 
+function showAdminMessage(text, success = false) {
+  if (!adminMessage) return;
+
+  adminMessage.hidden = false;
+  adminMessage.textContent = text;
+
+  adminMessage.className = success
+    ? 'notice notice-success'
+    : 'notice notice-warn';
+}
+
+/* =========================================
+   DATE
+========================================= */
+
 function updateMinimumDate() {
+  if (!dateInput) return;
+
   const now = new Date();
+
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
@@ -72,28 +133,53 @@ function updateMinimumDate() {
   dateInput.min = `${year}-${month}-${day}`;
 }
 
-function setAuthMode(mode) {
-  authMode = mode;
-
-  document.querySelectorAll('.tab').forEach((tab) => {
-    tab.classList.toggle('active', tab.dataset.mode === mode);
-  });
-
-  document.getElementById('authSubmit').textContent =
-    mode === 'signup' ? 'Создать аккаунт' : 'Войти';
-
-  document.getElementById('authPassword').autocomplete =
-    mode === 'signup' ? 'new-password' : 'current-password';
-}
-
 function formatDate(value) {
   if (!value) return 'Не указана';
 
   const parts = value.split('-');
+
   if (parts.length !== 3) return value;
 
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
+
+function formatDateTime(value) {
+  if (!value) return 'Не указано';
+
+  return new Date(value).toLocaleString('ru-RU');
+}
+
+/* =========================================
+   AUTH TABS
+========================================= */
+
+function setAuthMode(mode) {
+  authMode = mode;
+
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.classList.toggle(
+      'active',
+      tab.dataset.mode === mode
+    );
+  });
+
+  const submitButton = document.getElementById('authSubmit');
+  const passwordInput = document.getElementById('authPassword');
+
+  if (submitButton) {
+    submitButton.textContent =
+      mode === 'signup' ? 'Создать аккаунт' : 'Войти';
+  }
+
+  if (passwordInput) {
+    passwordInput.autocomplete =
+      mode === 'signup' ? 'new-password' : 'current-password';
+  }
+}
+
+/* =========================================
+   USER REQUEST CARD
+========================================= */
 
 function createRequestCard(request) {
   const card = document.createElement('article');
@@ -154,12 +240,19 @@ function createRequestCard(request) {
   return card;
 }
 
+/* =========================================
+   LOAD USER REQUESTS
+========================================= */
+
 async function loadRequests() {
+  if (!requestsList || !currentUser) return;
+
   requestsList.replaceChildren();
 
   const loading = document.createElement('p');
   loading.className = 'requests-message';
   loading.textContent = 'Загружаем ваши заявки...';
+
   requestsList.appendChild(loading);
 
   const { data, error } = await client
@@ -181,6 +274,7 @@ async function loadRequests() {
     const empty = document.createElement('p');
     empty.className = 'requests-message';
     empty.textContent = 'У вас пока нет сохранённых заявок.';
+
     requestsList.appendChild(empty);
     return;
   }
@@ -190,6 +284,297 @@ async function loadRequests() {
   });
 }
 
+/* =========================================
+   CREATE ADMIN PANEL
+========================================= */
+
+function createAdminPanel() {
+  if (adminSection) return;
+
+  adminSection = document.createElement('section');
+  adminSection.id = 'adminSection';
+  adminSection.className = 'panel cabinet-card';
+  adminSection.hidden = true;
+
+  const heading = document.createElement('div');
+  heading.className = 'cabinet-heading';
+
+  const titleBlock = document.createElement('div');
+
+  const title = document.createElement('h2');
+  title.textContent = 'Панель администратора';
+
+  const subtitle = document.createElement('p');
+  subtitle.textContent = 'Управление заявками BankTour';
+
+  titleBlock.append(title, subtitle);
+
+  const icon = document.createElement('div');
+  icon.className = 'cabinet-icon';
+  icon.textContent = '⚙';
+
+  heading.append(titleBlock, icon);
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'cabinet-toolbar';
+
+  const refreshButton = document.createElement('button');
+  refreshButton.type = 'button';
+  refreshButton.className = 'btn btn-secondary';
+  refreshButton.textContent = 'Обновить заявки';
+
+  refreshButton.addEventListener('click', loadAdminRequests);
+
+  toolbar.appendChild(refreshButton);
+
+  adminMessage = document.createElement('div');
+  adminMessage.className = 'notice';
+  adminMessage.hidden = true;
+
+  adminRequestsList = document.createElement('div');
+  adminRequestsList.id = 'adminRequestsList';
+
+  adminSection.append(
+    heading,
+    toolbar,
+    adminMessage,
+    adminRequestsList
+  );
+
+  cabinetSection.insertAdjacentElement('afterend', adminSection);
+}
+
+/* =========================================
+   ADMIN REQUEST CARD
+========================================= */
+
+function createAdminRequestCard(request) {
+  const card = document.createElement('article');
+  card.className = 'request-card admin-request-card';
+
+  const top = document.createElement('div');
+  top.className = 'request-card-top';
+
+  const title = document.createElement('h3');
+  title.textContent = 'Заявка на экскурсию';
+
+  const status = statusInfo[request.status] || {
+    text: request.status || 'Неизвестен',
+    color: 'yellow'
+  };
+
+  const badge = document.createElement('span');
+  badge.className = `status-badge status-${status.color}`;
+
+  const dot = document.createElement('span');
+  dot.className = 'status-dot';
+
+  const statusText = document.createElement('span');
+  statusText.textContent = status.text;
+
+  badge.append(dot, statusText);
+  top.append(title, badge);
+
+  const details = document.createElement('div');
+  details.className = 'request-details';
+
+  const fields = [
+    ['ФИО', request.full_name],
+    ['Телефон', request.phone],
+    ['Организация', request.organization],
+    ['Email для связи', request.contact_email],
+    ['Дата экскурсии', formatDate(request.preferred_date)],
+    ['Время', request.preferred_time],
+    ['Количество человек', request.group_size],
+    ['Дата создания', formatDateTime(request.created_at)]
+  ];
+
+  fields.forEach(([label, value]) => {
+    const item = document.createElement('div');
+    item.className = 'request-detail';
+
+    const caption = document.createElement('span');
+    caption.textContent = label;
+
+    const content = document.createElement('strong');
+    content.textContent =
+      value === null || value === undefined || value === ''
+        ? 'Не указано'
+        : String(value);
+
+    item.append(caption, content);
+    details.appendChild(item);
+  });
+
+  const number = document.createElement('small');
+  number.className = 'request-number';
+  number.textContent = `Номер заявки: ${request.id}`;
+
+  const userId = document.createElement('small');
+  userId.className = 'request-number';
+  userId.textContent = `ID пользователя: ${request.user_id}`;
+
+  const controls = document.createElement('div');
+  controls.className = 'admin-status-controls';
+
+  const label = document.createElement('label');
+  label.textContent = 'Изменить статус:';
+
+  const select = document.createElement('select');
+  select.className = 'admin-status-select';
+
+  availableStatuses.forEach((statusValue) => {
+    const option = document.createElement('option');
+
+    option.value = statusValue;
+    option.textContent = statusInfo[statusValue].text;
+
+    if (statusValue === request.status) {
+      option.selected = true;
+    }
+
+    select.appendChild(option);
+  });
+
+  const saveButton = document.createElement('button');
+  saveButton.type = 'button';
+  saveButton.className = 'btn btn-primary';
+  saveButton.textContent = 'Сохранить статус';
+
+  saveButton.addEventListener('click', async () => {
+    await updateRequestStatus(
+      request.id,
+      select.value,
+      saveButton
+    );
+  });
+
+  controls.append(label, select, saveButton);
+
+  card.append(
+    top,
+    details,
+    number,
+    userId,
+    controls
+  );
+
+  return card;
+}
+
+/* =========================================
+   LOAD ALL ADMIN REQUESTS
+========================================= */
+
+async function loadAdminRequests() {
+  if (!isAdmin || !adminRequestsList) return;
+
+  adminRequestsList.replaceChildren();
+
+  const loading = document.createElement('p');
+  loading.className = 'requests-message';
+  loading.textContent = 'Загружаем все заявки...';
+
+  adminRequestsList.appendChild(loading);
+
+  const { data, error } = await client
+    .from('group_requests')
+    .select(
+      'id, user_id, full_name, phone, organization, contact_email, group_size, preferred_date, preferred_time, status, created_at'
+    )
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    adminRequestsList.textContent =
+      'Ошибка загрузки заявок: ' + error.message;
+
+    showAdminMessage(
+      'Не удалось загрузить заявки. Проверьте права Supabase.'
+    );
+
+    return;
+  }
+
+  adminRequestsList.replaceChildren();
+
+  if (!data || data.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'requests-message';
+    empty.textContent = 'Пока нет ни одной заявки.';
+
+    adminRequestsList.appendChild(empty);
+    return;
+  }
+
+  data.forEach((request) => {
+    adminRequestsList.appendChild(
+      createAdminRequestCard(request)
+    );
+  });
+
+  showAdminMessage(
+    `Всего заявок: ${data.length}`,
+    true
+  );
+}
+
+/* =========================================
+   UPDATE REQUEST STATUS
+========================================= */
+
+async function updateRequestStatus(requestId, newStatus, button) {
+  if (!isAdmin) {
+    showAdminMessage('Недостаточно прав.');
+    return;
+  }
+
+  if (!availableStatuses.includes(newStatus)) {
+    showAdminMessage('Недопустимый статус.');
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Сохраняем...';
+
+  const { error } = await client
+    .from('group_requests')
+    .update({
+      status: newStatus
+    })
+    .eq('id', requestId);
+
+  button.disabled = false;
+  button.textContent = 'Сохранить статус';
+
+  if (error) {
+    showAdminMessage(
+      'Не удалось изменить статус: ' + error.message
+    );
+    return;
+  }
+
+  showAdminMessage('Статус заявки успешно изменён.', true);
+
+  await loadAdminRequests();
+  await loadRequests();
+}
+
+/* =========================================
+   SHOW ADMIN PANEL
+========================================= */
+
+async function showAdminPanel() {
+  createAdminPanel();
+
+  adminSection.hidden = false;
+
+  await loadAdminRequests();
+}
+
+/* =========================================
+   CHECK USER AND ADMIN RIGHTS
+========================================= */
+
 async function checkUser() {
   const { data, error } = await client.auth.getSession();
 
@@ -198,17 +583,61 @@ async function checkUser() {
     return;
   }
 
-  const user = data.session?.user;
+  const user = data.session?.user || null;
+
+  currentUser = user;
+  isAdmin = false;
 
   authArea.hidden = Boolean(user);
   requestArea.hidden = !user;
   cabinetSection.hidden = !user;
 
-  if (user) {
-    document.getElementById('userEmail').textContent = user.email;
-    await loadRequests();
+  if (!user) {
+    if (adminSection) {
+      adminSection.hidden = true;
+    }
+
+    return;
+  }
+
+  const userEmail = document.getElementById('userEmail');
+
+  if (userEmail) {
+    userEmail.textContent = user.email;
+  }
+
+  await loadRequests();
+
+  const { data: adminRecord, error: adminError } = await client
+    .from('admin_users')
+    .select('user_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (adminError) {
+    console.error(
+      'Ошибка проверки администратора:',
+      adminError.message
+    );
+
+    if (adminSection) {
+      adminSection.hidden = true;
+    }
+
+    return;
+  }
+
+  if (adminRecord) {
+    isAdmin = true;
+    await showAdminPanel();
+  } else if (adminSection) {
+    adminSection.hidden = true;
   }
 }
+
+/* =========================================
+   INITIALIZATION
+========================================= */
 
 updateMinimumDate();
 
@@ -217,6 +646,10 @@ document.querySelectorAll('.tab').forEach((tab) => {
     setAuthMode(tab.dataset.mode);
   });
 });
+
+/* =========================================
+   REGISTRATION AND LOGIN
+========================================= */
 
 document.getElementById('authForm').addEventListener(
   'submit',
@@ -266,6 +699,10 @@ document.getElementById('authForm').addEventListener(
   }
 );
 
+/* =========================================
+   LOGOUT
+========================================= */
+
 document.getElementById('logoutBtn').addEventListener(
   'click',
   async () => {
@@ -276,10 +713,18 @@ document.getElementById('logoutBtn').addEventListener(
       return;
     }
 
+    currentUser = null;
+    isAdmin = false;
+
     await checkUser();
+
     showMessage('Вы вышли из аккаунта.', true);
   }
 );
+
+/* =========================================
+   CREATE GROUP REQUEST
+========================================= */
 
 document.getElementById('requestForm').addEventListener(
   'submit',
@@ -337,7 +782,10 @@ document.getElementById('requestForm').addEventListener(
     };
 
     const submitButton = event.submitter;
-    if (submitButton) submitButton.disabled = true;
+
+    if (submitButton) {
+      submitButton.disabled = true;
+    }
 
     try {
       const { data, error } = await client
@@ -355,22 +803,53 @@ document.getElementById('requestForm').addEventListener(
       );
 
       document.getElementById('requestForm').reset();
+
       updateMinimumDate();
 
       await loadRequests();
+
+      if (isAdmin) {
+        await loadAdminRequests();
+      }
     } catch (error) {
       showMessage('Ошибка сохранения: ' + error.message);
     } finally {
-      if (submitButton) submitButton.disabled = false;
+      if (submitButton) {
+        submitButton.disabled = false;
+      }
     }
   }
 );
 
+/* =========================================
+   REFRESH USER REQUESTS
+========================================= */
+
 document.getElementById('refreshRequests')
   .addEventListener('click', loadRequests);
 
-client.auth.onAuthStateChange(() => {
-  checkUser();
+/* =========================================
+   AUTH STATE
+========================================= */
+
+client.auth.onAuthStateChange((event, session) => {
+  currentUser = session?.user || null;
+
+  if (event === 'SIGNED_OUT') {
+    isAdmin = false;
+
+    if (adminSection) {
+      adminSection.hidden = true;
+    }
+  }
+
+  setTimeout(() => {
+    checkUser();
+  }, 0);
 });
+
+/* =========================================
+   START APPLICATION
+========================================= */
 
 checkUser();

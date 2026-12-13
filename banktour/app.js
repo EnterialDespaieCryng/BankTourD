@@ -179,6 +179,87 @@ function setAuthMode(mode) {
 }
 
 /* =========================================
+   RETRY SENDING EXISTING REQUEST
+========================================= */
+
+async function retryRequestEmail(requestId, button) {
+  if (!currentUser) {
+    showMessage('Сначала войдите в аккаунт.');
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Отправляем...';
+
+  try {
+    const { data, error } = await client.functions.invoke(
+      'send-group-request',
+      {
+        body: {
+          request_id: requestId
+        }
+      }
+    );
+
+    if (error) {
+      console.error('Ошибка повторной отправки:', error);
+
+      showMessage(
+        'Не удалось подтвердить отправку. Проверьте журналы функции. Не повторяйте отправку до проверки.'
+      );
+
+      return;
+    }
+
+    if (data?.error) {
+      console.error('Ошибка Edge Function:', data.error);
+
+      if (data.email_accepted === true) {
+        showMessage(
+          'Письмо передано почтовому серверу, но статус заявки не обновился. Не отправляйте повторно.'
+        );
+      } else {
+        showMessage(data.error);
+      }
+
+      return;
+    }
+
+    if (data?.success || data?.already_sent) {
+      showMessage(
+        data.already_sent
+          ? 'Письмо по этой заявке уже отправлено.'
+          : 'Письмо успешно передано почтовому серверу!',
+        true
+      );
+
+      await loadRequests();
+
+      if (isAdmin) {
+        await loadAdminRequests();
+      }
+
+      return;
+    }
+
+    showMessage(
+      'Не удалось подтвердить результат отправки. Не повторяйте попытку до проверки.'
+    );
+
+  } catch (error) {
+    console.error('Ошибка отправки:', error);
+
+    showMessage(
+      'Ошибка отправки: ' + error.message
+    );
+
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Повторить отправку';
+  }
+}
+
+/* =========================================
    USER REQUEST CARD
 ========================================= */
 
@@ -237,6 +318,27 @@ function createRequestCard(request) {
   number.textContent = `Номер заявки: ${request.id}`;
 
   card.append(top, details, number);
+
+  // Повторная отправка только для сохранённых заявок и ошибок.
+  if (['saved', 'error'].includes(request.status)) {
+    const retryButton = document.createElement('button');
+
+    retryButton.type = 'button';
+    retryButton.className = 'btn btn-primary';
+    retryButton.textContent = 'Повторить отправку';
+
+    retryButton.addEventListener('click', () => {
+      const confirmed = confirm(
+        'Отправить эту заявку в музей? Письмо будет отправлено на настоящий адрес музея.'
+      );
+
+      if (confirmed) {
+        retryRequestEmail(request.id, retryButton);
+      }
+    });
+
+    card.appendChild(retryButton);
+  }
 
   return card;
 }
@@ -789,7 +891,7 @@ document.getElementById('requestForm').addEventListener(
     }
 
     try {
-      // 1. Сначала сохраняем заявку в базе данных.
+      // Сначала сохраняем заявку в базе данных.
 
       const { data, error } = await client
         .from('group_requests')
@@ -798,9 +900,6 @@ document.getElementById('requestForm').addEventListener(
         .single();
 
       if (error) throw error;
-
-      // 2. После сохранения вызываем Edge Function.
-      // Она проверяет владельца заявки и отправляет письмо в музей.
 
       showMessage(
         'Заявка сохранена. Отправляем письмо в музей...',
@@ -822,45 +921,42 @@ document.getElementById('requestForm').addEventListener(
 
         if (mailError) {
           console.error('Ошибка отправки письма:', mailError);
+
           emailMessage =
-            'Заявка сохранена, но отправить письмо не удалось. ' +
-            'Проверьте настройки отправки.';
+            'Заявка сохранена, но результат отправки не подтверждён. Не отправляйте её повторно до проверки.';
         } else if (mailData?.error) {
           console.error('Ошибка Edge Function:', mailData.error);
 
           if (mailData.email_accepted === true) {
             emailMessage =
-              'Письмо передано почтовому серверу, но не удалось ' +
-              'обновить статус заявки. Проверьте статус в админ-панели.';
+              'Письмо передано почтовому серверу, но статус заявки не обновился. Проверьте админ-панель.';
           } else {
             emailMessage =
-              'Заявка сохранена, но письмо не отправлено. ' +
-              'Проверьте настройки отправки.';
+              'Заявка сохранена, но письмо не отправлено. Проверьте настройки отправки.';
           }
         } else if (mailData?.already_sent) {
           emailMessage =
             'Письмо по этой заявке уже было отправлено.';
+        } else if (mailData?.success) {
+          emailMessage =
+            'Письмо успешно передано почтовому серверу!';
         } else {
           emailMessage =
-            'Письмо успешно отправлено в музей!';
+            'Заявка сохранена, но результат отправки не подтверждён.';
         }
+
       } catch (mailError) {
         console.error('Ошибка вызова функции отправки:', mailError);
 
         emailMessage =
-          'Заявка сохранена, но возникла ошибка при отправке письма.';
+          'Заявка сохранена, но результат отправки не подтверждён.';
       }
-
-      // 3. Показываем результат пользователю.
 
       showMessage(
         'Заявка сохранена! Номер: ' + data.id + '. ' + emailMessage,
-        !emailMessage.includes('не удалось') &&
-        !emailMessage.includes('не отправлено') &&
-        !emailMessage.includes('ошибка')
+        emailMessage.includes('успешно') ||
+        emailMessage.includes('уже было отправлено')
       );
-
-      // 4. Очищаем форму и обновляем кабинеты.
 
       document.getElementById('requestForm').reset();
 
@@ -878,6 +974,7 @@ document.getElementById('requestForm').addEventListener(
       showMessage(
         'Ошибка сохранения заявки: ' + error.message
       );
+
     } finally {
       if (submitButton) {
         submitButton.disabled = false;

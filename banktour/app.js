@@ -2,6 +2,7 @@
 /* =========================================
    BANKTOUR — MAIN APPLICATION
    User cabinet + Secure admin panel
+   Automatic email sending
 ========================================= */
 
 if (!window.supabase || !window.BANKTOUR_CONFIG) {
@@ -723,7 +724,7 @@ document.getElementById('logoutBtn').addEventListener(
 );
 
 /* =========================================
-   CREATE GROUP REQUEST
+   CREATE GROUP REQUEST + SEND EMAIL
 ========================================= */
 
 document.getElementById('requestForm').addEventListener(
@@ -788,6 +789,8 @@ document.getElementById('requestForm').addEventListener(
     }
 
     try {
+      // 1. Сначала сохраняем заявку в базе данных.
+
       const { data, error } = await client
         .from('group_requests')
         .insert(payload)
@@ -796,11 +799,68 @@ document.getElementById('requestForm').addEventListener(
 
       if (error) throw error;
 
+      // 2. После сохранения вызываем Edge Function.
+      // Она проверяет владельца заявки и отправляет письмо в музей.
+
       showMessage(
-        'Заявка сохранена! Номер: ' + data.id +
-        '. Отправка в музей пока не выполняется автоматически.',
+        'Заявка сохранена. Отправляем письмо в музей...',
         true
       );
+
+      let emailMessage = '';
+
+      try {
+        const { data: mailData, error: mailError } =
+          await client.functions.invoke(
+            'send-group-request',
+            {
+              body: {
+                request_id: data.id
+              }
+            }
+          );
+
+        if (mailError) {
+          console.error('Ошибка отправки письма:', mailError);
+          emailMessage =
+            'Заявка сохранена, но отправить письмо не удалось. ' +
+            'Проверьте настройки отправки.';
+        } else if (mailData?.error) {
+          console.error('Ошибка Edge Function:', mailData.error);
+
+          if (mailData.email_accepted === true) {
+            emailMessage =
+              'Письмо передано почтовому серверу, но не удалось ' +
+              'обновить статус заявки. Проверьте статус в админ-панели.';
+          } else {
+            emailMessage =
+              'Заявка сохранена, но письмо не отправлено. ' +
+              'Проверьте настройки отправки.';
+          }
+        } else if (mailData?.already_sent) {
+          emailMessage =
+            'Письмо по этой заявке уже было отправлено.';
+        } else {
+          emailMessage =
+            'Письмо успешно отправлено в музей!';
+        }
+      } catch (mailError) {
+        console.error('Ошибка вызова функции отправки:', mailError);
+
+        emailMessage =
+          'Заявка сохранена, но возникла ошибка при отправке письма.';
+      }
+
+      // 3. Показываем результат пользователю.
+
+      showMessage(
+        'Заявка сохранена! Номер: ' + data.id + '. ' + emailMessage,
+        !emailMessage.includes('не удалось') &&
+        !emailMessage.includes('не отправлено') &&
+        !emailMessage.includes('ошибка')
+      );
+
+      // 4. Очищаем форму и обновляем кабинеты.
 
       document.getElementById('requestForm').reset();
 
@@ -811,8 +871,13 @@ document.getElementById('requestForm').addEventListener(
       if (isAdmin) {
         await loadAdminRequests();
       }
+
     } catch (error) {
-      showMessage('Ошибка сохранения: ' + error.message);
+      console.error('Ошибка создания заявки:', error);
+
+      showMessage(
+        'Ошибка сохранения заявки: ' + error.message
+      );
     } finally {
       if (submitButton) {
         submitButton.disabled = false;

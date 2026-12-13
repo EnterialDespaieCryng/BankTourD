@@ -17,6 +17,7 @@
     </a>
     <nav>
       <a href="#how">Как это работает</a>
+      <a href="#excursions">Экскурсии</a>
       <a href="#request">Заявка</a>
     </nav>
     <button id="accountBtn" class="button button-outline" type="button"
@@ -32,9 +33,9 @@
           <span class="pulse"></span> СЕРВИС ГРУППОВЫХ ЗАЯВОК
         </div>
         <h1>Экскурсия в мир<br><em>денег и истории</em></h1>
-        <p>Оставьте данные один раз — BankTour поможет подготовить групповую заявку в музей Банка России в Нижнем Новгороде и сообщит о её статусе.</p>
-        <a class="button button-primary" href="#request">
-          Оставить заявку <span>↗</span>
+        <p>Выберите интересующую программу, оставьте заявку и следите за ответом музея в личном кабинете.</p>
+        <a class="button button-primary" href="#excursions">
+          Выбрать экскурсию <span>↗</span>
         </a>
         <p class="fineprint">
           BankTour — независимый сервис, не являющийся сайтом или официальным представителем Банка России.
@@ -53,18 +54,33 @@
     <section class="steps" id="how">
       <div>
         <span>01</span>
-        <h3>Создайте аккаунт</h3>
-        <p>Регистрация личного кабинета с подтверждением электронной почты.</p>
+        <h3>Выберите программу</h3>
+        <p>Ознакомьтесь с экскурсиями музея и выберите подходящую.</p>
       </div>
       <div>
         <span>02</span>
-        <h3>Заполните заявку</h3>
-        <p>Укажите контактные данные организации, размер группы, желаемые дату и время.</p>
+        <h3>Создайте заявку</h3>
+        <p>Укажите контакты, количество участников и желаемые дату и время.</p>
       </div>
       <div>
         <span>03</span>
-        <h3>Получите ответ</h3>
-        <p>После отправки запроса музею ожидайте подтверждения. Сохранение заявки не гарантирует бронирование.</p>
+        <h3>Следите за ответом</h3>
+        <p>BankTour поможет отправить запрос и отобразит полученный статус. Бронирование подтверждает только музей.</p>
+      </div>
+    </section>
+
+    <!-- КАТАЛОГ ЭКСКУРСИЙ -->
+    <section class="excursions-section" id="excursions">
+      <div class="section-heading">
+        <div class="eyebrow">МУЗЕЙ БАНКА РОССИИ</div>
+        <h2>Выберите экскурсию</h2>
+        <p>Программы музея в Нижнем Новгороде</p>
+      </div>
+
+      <div id="excursionsCatalog" class="excursions-grid">
+        <div class="catalog-loading">
+          Загружаем каталог экскурсий...
+        </div>
       </div>
     </section>
 
@@ -108,6 +124,35 @@
           </div>
 
           <form id="requestForm">
+
+            <!-- ВЫБОР ЭКСКУРСИИ -->
+            <div class="selected-excursion">
+              <div class="selected-excursion-heading">
+                <span class="eyebrow">ВЫБРАННАЯ ПРОГРАММА</span>
+                <span class="selection-mark">₽</span>
+              </div>
+
+              <label for="excursionSelect">
+                Экскурсия
+                <select id="excursionSelect" required>
+                  <option value="">Загружаем каталог...</option>
+                </select>
+              </label>
+
+              <div id="excursionDescription" class="excursion-description">
+                Выберите программу, чтобы увидеть подробности.
+              </div>
+
+              <a id="officialExcursionLink"
+                 class="official-link"
+                 href="https://museum.cbr.ru/"
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 hidden>
+                Официальная страница экскурсии ↗
+              </a>
+            </div>
+
             <div class="form-grid">
               <label>
                 ФИО ответственного лица
@@ -167,7 +212,7 @@
           <div id="result" class="notice" hidden></div>
         </div>
 
-        <!-- Единственный блок личного кабинета -->
+        <!-- ЛИЧНЫЙ КАБИНЕТ -->
         <section id="cabinetSection" class="cabinet-card" hidden>
           <div class="cabinet-heading">
             <div>
